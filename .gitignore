@@ -1,0 +1,25 @@
+# Production .gitignore for Dev Niwas project
+# Node modules
+**/node_modules/
+# Build outputs
+frontend/dist/
+backend/dist/
+# Local environment files
+.env
+.env.*
+!.env.example
+# SQLite database (keep local, do not commit)
+backend/data/hostel.db
+backend/data/*.sqlite
+backend/data/
+# Uploaded files (photos, logos, etc.)
+backend/uploads/
+frontend/public/uploads/
+# Logs
+logs/
+*.log
+# OS and IDE artefacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
