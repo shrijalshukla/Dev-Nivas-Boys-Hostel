@@ -31,10 +31,16 @@ export const UserPersonalLoginPage: React.FC = () => {
       loginUserPersonal(response.data.token, response.data.user);
       navigate('/student/dashboard');
     } catch (err: any) {
-      setError(
-        err.response?.data?.error ||
-        'Student login failed. Please verify your Mobile Number or Student Code.'
-      );
+      if (!err.response) {
+        setError('Backend server se connect nahi ho pa raha hai. Kripya check karein ki backend chalu hai.');
+      } else if (err.response.status === 404) {
+        setError('Backend API route nahi mila (404). Backend server live hona zaroori hai.');
+      } else {
+        setError(
+          err.response?.data?.error ||
+          'Student login failed. Please verify your Mobile Number or Student Code.'
+        );
+      }
     } finally {
       setLoading(false);
     }

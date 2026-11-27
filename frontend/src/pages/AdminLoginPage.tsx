@@ -23,7 +23,13 @@ export const AdminLoginPage: React.FC = () => {
       loginAdmin(response.data.token, response.data.user);
       navigate('/admin/dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Invalid admin username or password.');
+      if (!err.response) {
+        setError('Backend server se connect nahi ho pa raha hai (Network/Connection Error). Kripya check karein ki backend chalu hai.');
+      } else if (err.response.status === 404) {
+        setError('Backend API route nahi mila (404). Agar aap Vercel par hain, to Backend ko Render/Railway par deploy karke VITE_API_URL set karein.');
+      } else {
+        setError(err.response?.data?.error || 'Invalid admin username or password.');
+      }
     } finally {
       setLoading(false);
     }
