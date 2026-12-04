@@ -24,7 +24,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors({
-  origin: '*',
+  origin: true,
   credentials: true
 }));
 
@@ -74,6 +74,10 @@ if (fs.existsSync(frontendDistPath)) {
   app.use((req, res, next) => {
     if (req.path.startsWith('/api')) return next();
     res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+} else {
+  app.get('/', (_req, res) => {
+    res.json({ status: 'ok', service: 'Dev Niwas Hostel Management API' });
   });
 }
 
