@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'STUDENT';
+export type UserRole = 'ADMIN' | 'STUDENT' | 'GUARDIAN';
 
 export interface User {
   id: number;
@@ -6,6 +6,7 @@ export interface User {
   role: UserRole;
   studentId?: number | null;
   name?: string;
+  studentName?: string;
   personalCode?: string;
   campusName?: string;
   roomNumber?: string;
@@ -172,6 +173,13 @@ export interface Expense {
   payment_mode: string;
   vendor?: string;
   notes?: string;
+  campus_id?: number | null;
+  campus_name?: string | null;
+  expense_type?: 'RECURRING' | 'ONE_TIME' | 'OPERATING';
+  item_name?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  unit_price?: number | null;
 }
 
 export interface Employee {

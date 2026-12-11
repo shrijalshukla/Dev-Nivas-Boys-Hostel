@@ -122,10 +122,18 @@ export const Navbar: React.FC = () => {
             </div>
             <div className="hidden md:block text-left">
               <div className="text-xs font-bold text-slate-100 flex items-center gap-1">
-                {user?.role === 'ADMIN' ? 'System Administrator' : (user?.name || user?.username)}
+                {user?.role === 'ADMIN'
+                  ? 'System Administrator'
+                  : user?.role === 'GUARDIAN'
+                  ? `Guardian: ${user?.name || 'Parent'}`
+                  : user?.name || user?.username}
               </div>
               <div className="text-[10px] text-blue-400 font-semibold uppercase tracking-wider">
-                {user?.role === 'ADMIN' ? 'Full Control' : `Code: ${user?.personalCode || 'Student'}`}
+                {user?.role === 'ADMIN'
+                  ? 'Full Control'
+                  : user?.role === 'GUARDIAN'
+                  ? `Ward: ${user?.studentName || user?.personalCode}`
+                  : `Code: ${user?.personalCode || 'Student'}`}
               </div>
             </div>
 

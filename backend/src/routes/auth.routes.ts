@@ -258,6 +258,34 @@ router.get('/me', authenticate, (req: AuthRequest, res: Response) => {
         role: 'ADMIN'
       }
     });
+  } else if (req.user.role === 'GUARDIAN') {
+    const ward = db.prepare(`
+      SELECT s.id, s.name, s.father_name, s.personal_code, r.room_number, c.name as campus_name, b.bed_number
+      FROM students s
+      LEFT JOIN room_allocations ra ON s.id = ra.student_id AND ra.is_current = 1
+      LEFT JOIN rooms r ON ra.room_id = r.id
+      LEFT JOIN campuses c ON ra.campus_id = c.id
+      LEFT JOIN beds b ON ra.bed_id = b.id
+      WHERE s.id = ?
+    `).get(req.user.studentId) as any;
+
+    if (!ward) {
+      return res.status(404).json({ error: 'Ward record not found.' });
+    }
+
+    return res.json({
+      user: {
+        id: ward.id,
+        role: 'GUARDIAN',
+        studentId: ward.id,
+        name: ward.father_name,
+        studentName: ward.name,
+        personalCode: ward.personal_code,
+        campusName: ward.campus_name,
+        roomNumber: ward.room_number,
+        bedNumber: ward.bed_number
+      }
+    });
   } else {
     const student = db.prepare(`
       SELECT s.*, r.room_number, fl.name as floor_name, c.name as campus_name, b.bed_number

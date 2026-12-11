@@ -3,7 +3,7 @@ import api from '../../services/api';
 import { Expense } from '../../types';
 import { Modal } from '../../components/Modal';
 import { ConfirmationModal } from '../../components/ConfirmationModal';
-import { Wallet, Plus, Edit2, Trash2, DollarSign } from 'lucide-react';
+import { Wallet, Plus, Edit2, Trash2, Sparkles } from 'lucide-react';
 
 export const ExpensesPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -25,6 +25,13 @@ export const ExpensesPage: React.FC = () => {
   const [paymentMode, setPaymentMode] = useState<string>('Bank Transfer');
   const [vendor, setVendor] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
+  const [campusId, setCampusId] = useState<string>('');
+  const [expenseType, setExpenseType] = useState<string>('OPERATING');
+  const [itemName, setItemName] = useState<string>('');
+  const [quantity, setQuantity] = useState<string>('');
+  const [unit, setUnit] = useState<string>('kg');
+  const [analyzePrice, setAnalyzePrice] = useState<boolean>(true);
+  const [marketResult, setMarketResult] = useState<any>(null);
 
   const fetchExpenses = async () => {
     setLoading(true);
@@ -52,6 +59,12 @@ export const ExpensesPage: React.FC = () => {
     setPaymentMode('Bank Transfer');
     setVendor('');
     setNotes('');
+    setCampusId('');
+    setExpenseType('OPERATING');
+    setItemName('');
+    setQuantity('');
+    setUnit('kg');
+    setAnalyzePrice(true);
     setShowModal(true);
   };
 
@@ -64,16 +77,39 @@ export const ExpensesPage: React.FC = () => {
     setPaymentMode(exp.payment_mode);
     setVendor(exp.vendor || '');
     setNotes(exp.notes || '');
+    setCampusId(exp.campus_id ? String(exp.campus_id) : '');
+    setExpenseType(exp.expense_type || 'OPERATING');
+    setItemName(exp.item_name || '');
+    setQuantity(exp.quantity ? String(exp.quantity) : '');
+    setUnit(exp.unit || 'kg');
     setShowModal(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const payload = {
+        date,
+        category,
+        description,
+        amount,
+        paymentMode,
+        vendor,
+        notes,
+        campusId: campusId ? parseInt(campusId) : null,
+        expenseType,
+        itemName: itemName || undefined,
+        quantity: quantity ? parseFloat(quantity) : undefined,
+        unit: quantity ? unit : undefined,
+        analyzePrice: !editingExpense && analyzePrice && Boolean(itemName || description)
+      };
       if (editingExpense) {
-        await api.put(`/expenses/${editingExpense.id}`, { date, category, description, amount, paymentMode, vendor, notes });
+        await api.put(`/expenses/${editingExpense.id}`, payload);
       } else {
-        await api.post('/expenses', { date, category, description, amount, paymentMode, vendor, notes });
+        const res = await api.post('/expenses', payload);
+        if (res.data.marketAnalysis) {
+          setMarketResult(res.data.marketAnalysis);
+        }
       }
       setShowModal(false);
       fetchExpenses();
@@ -120,6 +156,29 @@ export const ExpensesPage: React.FC = () => {
         </div>
       </div>
 
+      {marketResult && (
+        <div className="bg-indigo-50 border border-indigo-200 p-4 rounded-2xl text-xs flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-black text-indigo-950 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-indigo-600" /> AI Market Price Check: {marketResult.itemName} ({marketResult.status})
+            </div>
+            <div className="text-indigo-800 mt-1">
+              Paid: ₹{marketResult.totalAmount?.toLocaleString()} •{' '}
+              {marketResult.estimatedMarketTotal !== null
+                ? `Est. Market: ₹${marketResult.estimatedMarketTotal.toLocaleString()} • `
+                : ''}
+              {marketResult.analysisNotes}
+            </div>
+          </div>
+          <button
+            onClick={() => setMarketResult(null)}
+            className="px-3 py-1 bg-white border border-indigo-200 rounded-lg font-bold text-indigo-800"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Expenses Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden text-xs">
         <table className="w-full text-left">
@@ -127,6 +186,7 @@ export const ExpensesPage: React.FC = () => {
             <tr className="bg-slate-900 text-white uppercase text-[10px] tracking-wider">
               <th className="p-3">Date</th>
               <th className="p-3">Category</th>
+              <th className="p-3">Campus / Type</th>
               <th className="p-3">Description</th>
               <th className="p-3">Vendor / Recipient</th>
               <th className="p-3">Mode</th>
@@ -137,11 +197,11 @@ export const ExpensesPage: React.FC = () => {
           <tbody className="divide-y divide-slate-100 text-slate-800">
             {loading ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-400">Loading expense records...</td>
+                <td colSpan={8} className="p-8 text-center text-slate-400">Loading expense records...</td>
               </tr>
             ) : expenses.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-400">No expenses recorded yet.</td>
+                <td colSpan={8} className="p-8 text-center text-slate-400">No expenses recorded yet.</td>
               </tr>
             ) : (
               expenses.map((exp) => (
@@ -151,6 +211,10 @@ export const ExpensesPage: React.FC = () => {
                     <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">
                       {exp.category}
                     </span>
+                  </td>
+                  <td className="p-3 text-[11px] text-slate-600">
+                    <div>{exp.campus_name || 'Combined'}</div>
+                    <div className="text-[10px] text-slate-400 font-semibold">{exp.expense_type || 'OPERATING'}</div>
                   </td>
                   <td className="p-3 font-medium">{exp.description}</td>
                   <td className="p-3 text-slate-600">{exp.vendor || 'N/A'}</td>
@@ -207,13 +271,44 @@ export const ExpensesPage: React.FC = () => {
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold"
                 >
+                  <option value="Food">Food & Groceries</option>
                   <option value="Electricity">Electricity Bill</option>
                   <option value="Water">Water Supply</option>
-                  <option value="Maintenance">Maintenance & Repairs</option>
-                  <option value="Food">Mess / Kitchen Supplies</option>
-                  <option value="WiFi">Wi-Fi & Internet</option>
+                  <option value="Gas">Gas / Fuel</option>
+                  <option value="WiFi">Internet / Wi-Fi</option>
                   <option value="Salaries">Staff Salary</option>
-                  <option value="Other">Other Operational Cost</option>
+                  <option value="Cleaning">Cleaning & Housekeeping</option>
+                  <option value="Maintenance">Repairs & Maintenance</option>
+                  <option value="Property Rent">Property Rent</option>
+                  <option value="Admin">Administrative Expenses</option>
+                  <option value="Other">Other Miscellaneous</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Campus Allocation</label>
+                <select
+                  value={campusId}
+                  onChange={(e) => setCampusId(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold"
+                >
+                  <option value="">Combined / Shared</option>
+                  <option value="1">Campus 1</option>
+                  <option value="2">Campus 2</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Expense Type</label>
+                <select
+                  value={expenseType}
+                  onChange={(e) => setExpenseType(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold"
+                >
+                  <option value="OPERATING">Operating (Regular)</option>
+                  <option value="RECURRING">Recurring Monthly</option>
+                  <option value="ONE_TIME">One-Time</option>
                 </select>
               </div>
             </div>
@@ -267,6 +362,51 @@ export const ExpensesPage: React.FC = () => {
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
               />
             </div>
+
+            <div className="grid grid-cols-3 gap-3 bg-indigo-50/70 p-3 rounded-xl border border-indigo-100">
+              <div>
+                <label className="block font-bold text-indigo-900 mb-1">Item Name (AI Check)</label>
+                <input
+                  type="text"
+                  value={itemName}
+                  onChange={(e) => setItemName(e.target.value)}
+                  placeholder="e.g. Rice"
+                  className="w-full p-2 bg-white border border-indigo-200 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-indigo-900 mb-1">Quantity</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  placeholder="e.g. 25"
+                  className="w-full p-2 bg-white border border-indigo-200 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-indigo-900 mb-1">Unit</label>
+                <select value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full p-2 bg-white border border-indigo-200 rounded-lg font-bold">
+                  <option value="kg">kg</option>
+                  <option value="litre">litre</option>
+                  <option value="packet">packet</option>
+                  <option value="piece">piece</option>
+                  <option value="unit">unit</option>
+                </select>
+              </div>
+            </div>
+
+            {!editingExpense && (
+              <label className="flex items-center gap-2 text-xs font-bold text-indigo-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={analyzePrice}
+                  onChange={(e) => setAnalyzePrice(e.target.checked)}
+                />
+                Automatically compare price with AI Market Intelligence
+              </label>
+            )}
 
             <div className="pt-2 flex justify-end space-x-2">
               <button

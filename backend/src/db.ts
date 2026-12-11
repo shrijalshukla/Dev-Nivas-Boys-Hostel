@@ -7,7 +7,7 @@ if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const dbPath = path.join(dataDir, 'hostel.db');
+const dbPath = process.env.HOSTEL_DB_PATH || path.join(dataDir, 'hostel.db');
 const db = new Database(dbPath);
 
 // Enable foreign keys and WAL mode for reliability and performance
@@ -298,9 +298,194 @@ export function initDatabase() {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS market_price_analyses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      expense_id INTEGER,
+      item_name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      quantity REAL DEFAULT 1,
+      unit TEXT DEFAULT 'unit',
+      purchase_unit_price REAL NOT NULL,
+      total_amount REAL NOT NULL,
+      estimated_market_unit_price REAL,
+      estimated_market_total REAL,
+      price_difference REAL,
+      status TEXT CHECK(status IN ('REASONABLE', 'EXPENSIVE', 'CHEAPER', 'ESTIMATE_UNAVAILABLE')) NOT NULL,
+      suggested_buying_price REAL,
+      source_name TEXT NOT NULL,
+      is_estimate INTEGER DEFAULT 1,
+      last_checked_at TEXT NOT NULL,
+      analysis_notes TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS shop_searches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      query_text TEXT NOT NULL,
+      item_name TEXT NOT NULL,
+      results_json TEXT NOT NULL,
+      source TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS attendance_settings (
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      hostel_latitude REAL NOT NULL DEFAULT 22.6915,
+      hostel_longitude REAL NOT NULL DEFAULT 75.8676,
+      geofence_radius_m INTEGER NOT NULL DEFAULT 100,
+      window_start_ist TEXT NOT NULL DEFAULT '21:30',
+      window_end_ist TEXT NOT NULL DEFAULT '22:30',
+      auto_absent_sms_enabled INTEGER NOT NULL DEFAULT 1,
+      rent_due_day INTEGER NOT NULL DEFAULT 5,
+      late_fee_per_day REAL NOT NULL DEFAULT 100,
+      late_fee_enabled INTEGER NOT NULL DEFAULT 1,
+      sms_test_mode INTEGER NOT NULL DEFAULT 1,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS attendance_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL,
+      attendance_date TEXT NOT NULL,
+      status TEXT CHECK(status IN ('PRESENT', 'ABSENT', 'UNVERIFIED')) NOT NULL,
+      verification_status TEXT CHECK(verification_status IN (
+        'VERIFIED_GPS', 'OUTSIDE_GEOFENCE', 'LOCATION_DENIED', 'UNAVAILABLE',
+        'SUSPICIOUS_GPS', 'MANUAL_ADMIN', 'AUTO_CLOSED_ABSENT'
+      )) NOT NULL,
+      submitted_at TEXT,
+      latitude REAL,
+      longitude REAL,
+      accuracy_m REAL,
+      distance_m REAL,
+      is_suspicious INTEGER DEFAULT 0,
+      suspicious_reason TEXT,
+      manual_override_reason TEXT,
+      marked_by TEXT DEFAULT 'STUDENT',
+      campus_id INTEGER,
+      room_number TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(student_id, attendance_date),
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS attendance_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      attendance_id INTEGER,
+      student_id INTEGER NOT NULL,
+      attendance_date TEXT NOT NULL,
+      old_status TEXT,
+      new_status TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      changed_by TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS notification_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER,
+      recipient_mobile TEXT NOT NULL,
+      recipient_name TEXT,
+      notification_type TEXT CHECK(notification_type IN (
+        'ABSENT_ALERT', 'RENT_REMINDER_1ST', 'LATE_FEE_REMINDER', 'MANUAL_TEST'
+      )) NOT NULL,
+      event_date TEXT NOT NULL,
+      month_year TEXT,
+      message TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      test_mode INTEGER DEFAULT 1,
+      delivery_status TEXT CHECK(delivery_status IN (
+        'TEST_SIMULATED', 'SENT', 'FAILED', 'SKIPPED_NO_CONSENT',
+        'SKIPPED_UNVERIFIED', 'SKIPPED_NO_GATEWAY'
+      )) NOT NULL,
+      provider_response TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(student_id, notification_type, event_date),
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS late_fee_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      rent_charge_id INTEGER NOT NULL,
+      student_id INTEGER NOT NULL,
+      month_year TEXT NOT NULL,
+      charge_date TEXT NOT NULL,
+      amount REAL NOT NULL,
+      is_waived INTEGER DEFAULT 0,
+      waive_reason TEXT,
+      waived_by TEXT,
+      waived_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(rent_charge_id, charge_date),
+      FOREIGN KEY (rent_charge_id) REFERENCES rent_charges(id) ON DELETE CASCADE,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS late_fee_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      rent_charge_id INTEGER,
+      student_id INTEGER NOT NULL,
+      month_year TEXT NOT NULL,
+      action TEXT NOT NULL,
+      amount REAL DEFAULT 0,
+      reason TEXT NOT NULL,
+      performed_by TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS scheduler_job_runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      job_name TEXT NOT NULL,
+      run_date_ist TEXT NOT NULL,
+      status TEXT NOT NULL,
+      summary_json TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(job_name, run_date_ist)
+    );
   `);
 
+  // Safe non-destructive migrations for existing tables
+  ensureColumn('students', 'guardian_verified', 'INTEGER DEFAULT 0');
+  ensureColumn('students', 'guardian_consent', 'INTEGER DEFAULT 0');
+  ensureColumn('students', 'guardian_consent_date', 'TEXT');
+  ensureColumn('students', 'guardian_relation', "TEXT DEFAULT 'Father'");
+
+  ensureColumn('expenses', 'campus_id', 'INTEGER REFERENCES campuses(id) ON DELETE SET NULL');
+  ensureColumn('expenses', 'expense_type', "TEXT DEFAULT 'OPERATING'");
+  ensureColumn('expenses', 'item_name', 'TEXT');
+  ensureColumn('expenses', 'quantity', 'REAL');
+  ensureColumn('expenses', 'unit', 'TEXT');
+  ensureColumn('expenses', 'unit_price', 'REAL');
+
+  ensureColumn('rent_charges', 'late_fee_amount', 'REAL DEFAULT 0');
+  ensureColumn('rent_charges', 'late_fee_waived', 'REAL DEFAULT 0');
+  ensureColumn('rent_charges', 'last_late_fee_date', 'TEXT');
+  ensureColumn('rent_charges', 'late_fee_days', 'INTEGER DEFAULT 0');
+
+  // Ensure default single-row attendance & fee configuration exists
+  const lat = parseFloat(process.env.HOSTEL_LATITUDE || '22.6915');
+  const lng = parseFloat(process.env.HOSTEL_LONGITUDE || '75.8676');
+  const rad = parseInt(process.env.HOSTEL_GEOFENCE_RADIUS || '100', 10);
+  db.prepare(`
+    INSERT OR IGNORE INTO attendance_settings (
+      id, hostel_latitude, hostel_longitude, geofence_radius_m,
+      window_start_ist, window_end_ist, auto_absent_sms_enabled,
+      rent_due_day, late_fee_per_day, late_fee_enabled, sms_test_mode
+    ) VALUES (1, ?, ?, ?, '21:30', '22:30', 1, 5, 100, 1, 1)
+  `).run(lat, lng, rad);
+
   console.log('Database initialized successfully.');
+}
+
+function ensureColumn(tableName: string, columnName: string, columnDef: string) {
+  const columns = db.prepare(`PRAGMA table_info(${tableName})`).all() as Array<{ name: string }>;
+  if (!columns.some((col) => col.name === columnName)) {
+    db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef}`);
+  }
 }
 
 export default db;

@@ -1,6 +1,12 @@
 import { Router, Response } from 'express';
 import db from '../db.js';
 import { authenticate, requireAdmin, requireStudentOrAdmin, AuthRequest } from '../middleware/auth.middleware.js';
+import { getAttendanceConfig, updateAttendanceConfig } from '../services/attendanceService.js';
+import {
+  calculateAndApplyLateFees,
+  runMonthlyRentReminders,
+  waiveOrAdjustLateFee
+} from '../services/rentAutomationService.js';
 
 const router = Router();
 
@@ -84,7 +90,8 @@ router.post('/collect-rent', authenticate, requireAdmin, (req: AuthRequest, res:
     rentCharge = { id: resRC.lastInsertRowid, rent_charged: rentCharged, paid_amount: payAmount, pending_amount: pendingAmount };
   } else {
     const newPaid = rentCharge.paid_amount + payAmount;
-    const newPending = Math.max(0, rentCharge.rent_charged - newPaid);
+    const totalDue = rentCharge.rent_charged + (rentCharge.late_fee_amount || 0);
+    const newPending = Math.max(0, totalDue - newPaid);
     const status = newPending === 0 ? 'PAID' : 'PARTIAL';
 
     db.prepare(`
@@ -381,6 +388,106 @@ router.put('/fines/:id/status', authenticate, requireAdmin, (req: AuthRequest, r
   db.prepare(`UPDATE fines SET status = ? WHERE id = ?`).run(status, fineId);
 
   res.json({ message: `Fine status updated to ${status}.` });
+});
+
+// 7. Monthly Fee Ledger (includes Rent, Late Fees, Payments & Waive Logs)
+router.get('/ledger', authenticate, (req: AuthRequest, res: Response) => {
+  const month = req.query.month as string | undefined;
+
+  if (req.user?.role === 'STUDENT') {
+    const charges = db.prepare(`
+      SELECT rc.*, s.name as student_name, s.personal_code
+      FROM rent_charges rc
+      JOIN students s ON rc.student_id = s.id
+      WHERE rc.student_id = ?
+      ORDER BY rc.month_year DESC
+    `).all(req.user.studentId) as any[];
+
+    const lateFeeEntries = db.prepare(`
+      SELECT * FROM late_fee_entries WHERE student_id = ? ORDER BY charge_date DESC
+    `).all(req.user.studentId);
+
+    const config = getAttendanceConfig();
+    return res.json({ charges, lateFeeEntries, config });
+  }
+
+  const charges = db.prepare(`
+    SELECT rc.*, s.name as student_name, s.personal_code, s.student_mobile, r.room_number, c.name as campus_name
+    FROM rent_charges rc
+    JOIN students s ON rc.student_id = s.id
+    LEFT JOIN room_allocations ra ON s.id = ra.student_id AND ra.is_current = 1
+    LEFT JOIN rooms r ON ra.room_id = r.id
+    LEFT JOIN campuses c ON ra.campus_id = c.id
+    ${month ? 'WHERE rc.month_year = ?' : ''}
+    ORDER BY rc.month_year DESC, rc.id DESC
+  `).all(...(month ? [month] : [])) as any[];
+
+  const lateFeeEntries = db.prepare(`
+    SELECT lfe.*, s.name as student_name
+    FROM late_fee_entries lfe
+    JOIN students s ON lfe.student_id = s.id
+    ORDER BY lfe.charge_date DESC LIMIT 100
+  `).all();
+
+  const auditLogs = db.prepare(`
+    SELECT lfa.*, s.name as student_name
+    FROM late_fee_audit_logs lfa
+    JOIN students s ON lfa.student_id = s.id
+    ORDER BY lfa.id DESC LIMIT 30
+  `).all();
+
+  const config = getAttendanceConfig();
+  return res.json({ charges, lateFeeEntries, auditLogs, config });
+});
+
+// 8. Admin Waive / Adjust Late Fee (mandatory reason + audit log)
+router.post('/late-fee-waive', authenticate, requireAdmin, (req: AuthRequest, res: Response) => {
+  const { rentChargeId, action, newLateFeeAmount, reason } = req.body || {};
+  if (!rentChargeId || !reason || !String(reason).trim()) {
+    return res.status(400).json({ error: 'rentChargeId and a mandatory reason are required.' });
+  }
+  try {
+    const updated = waiveOrAdjustLateFee({
+      rentChargeId: Number(rentChargeId),
+      action: action === 'ADJUST_AMOUNT' ? 'ADJUST_AMOUNT' : 'WAIVE_ALL',
+      newLateFeeAmount: newLateFeeAmount !== undefined ? Number(newLateFeeAmount) : undefined,
+      reason: String(reason).trim(),
+      adminUsername: req.user?.username || 'admin'
+    });
+    res.json({ message: 'Late fee adjustment saved.', charge: updated });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Failed to adjust late fee.' });
+  }
+});
+
+// 9. Admin Trigger / Simulate Late Fee Calculation & Monthly Rent Reminders
+router.post('/run-late-fees', authenticate, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { simulatedDate, notifyGuardians, forceTestMode } = req.body || {};
+  const result = await calculateAndApplyLateFees({
+    simulatedDate,
+    notifyGuardians: Boolean(notifyGuardians),
+    forceTestMode: forceTestMode !== false
+  });
+  res.json(result);
+});
+
+router.post('/run-monthly-reminders', authenticate, requireAdmin, async (req: AuthRequest, res: Response) => {
+  const { simulatedDate, forceTestMode, ignoreDayCheck } = req.body || {};
+  const result = await runMonthlyRentReminders({
+    simulatedDate,
+    forceTestMode: forceTestMode !== false,
+    ignoreDayCheck: Boolean(ignoreDayCheck)
+  });
+  res.json(result);
+});
+
+router.get('/automation-config', authenticate, requireAdmin, (_req: AuthRequest, res: Response) => {
+  res.json({ config: getAttendanceConfig() });
+});
+
+router.put('/automation-config', authenticate, requireAdmin, (req: AuthRequest, res: Response) => {
+  const config = updateAttendanceConfig(req.body || {});
+  res.json({ message: 'Rent & automation settings updated.', config });
 });
 
 export default router;

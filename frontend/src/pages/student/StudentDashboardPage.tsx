@@ -91,19 +91,43 @@ export const StudentDashboardPage: React.FC = () => {
         </div>
 
         {/* Room Info Box */}
-        <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/60 text-xs flex items-center space-x-4 shrink-0">
-          <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-400">
-            <BedDouble className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-[10px] text-slate-400 uppercase font-bold">Current Room</div>
-            <div className="font-black text-white text-base">
-              {student.campus_name || 'Campus 1'} - Room {student.room_number || 'N/A'}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="bg-slate-800/80 p-4 rounded-2xl border border-slate-700/60 text-xs flex items-center space-x-4 shrink-0">
+            <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-400">
+              <BedDouble className="w-6 h-6" />
             </div>
-            <div className="text-emerald-400 font-bold">{student.bed_number} ({student.floor_name})</div>
+            <div>
+              <div className="text-[10px] text-slate-400 uppercase font-bold">Current Room</div>
+              <div className="font-black text-white text-base">
+                {student.campus_name || 'Campus 1'} - Room {student.room_number || 'N/A'}
+              </div>
+              <div className="text-emerald-400 font-bold">{student.bed_number} ({student.floor_name})</div>
+            </div>
           </div>
+
+          <button
+            onClick={() => navigate('/student/attendance')}
+            className="px-4 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-2xl shadow-lg transition"
+          >
+            Mark Night Attendance
+          </button>
         </div>
       </div>
+
+      {financialSummary?.pendingRent > 0 && (
+        <div className="bg-amber-50 border border-amber-300 p-4 rounded-2xl text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="font-bold text-amber-950">
+            Monthly Rent Reminder: Your current pending balance (including any applicable late fee) is ₹
+            {Number(financialSummary.pendingRent).toLocaleString()}. Please pay by the 5th to avoid ₹100/day late fees.
+          </div>
+          <button
+            onClick={() => navigate('/student/fees-receipts')}
+            className="px-3 py-1.5 bg-amber-600 text-white font-bold rounded-xl"
+          >
+            View Fee Ledger
+          </button>
+        </div>
+      )}
 
       {/* Financial Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

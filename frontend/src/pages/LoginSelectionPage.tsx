@@ -36,7 +36,7 @@ export const LoginSelectionPage: React.FC = () => {
             Select Login Option
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {/* ADMIN LOGIN */}
             <button
               onClick={() => navigate('/admin-login')}
@@ -64,7 +64,23 @@ export const LoginSelectionPage: React.FC = () => {
               <div>
                 <div className="text-lg font-extrabold tracking-wide text-white">USER LOGIN</div>
                 <div className="text-xs text-slate-300 font-medium mt-1">
-                  Resident student portal for room, receipts, notices & complaints
+                  Resident student portal for room, attendance, receipts & notices
+                </div>
+              </div>
+            </button>
+
+            {/* GUARDIAN PORTAL */}
+            <button
+              onClick={() => navigate('/guardian-login')}
+              className="p-6 rounded-2xl bg-gradient-to-br from-amber-700/80 to-slate-800 hover:from-amber-600/80 hover:to-slate-700 border border-amber-500/30 text-white font-bold text-left transition transform hover:-translate-y-1 shadow-lg shadow-slate-950/40 flex flex-col justify-between group cursor-pointer"
+            >
+              <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center mb-4 text-amber-300 group-hover:scale-110 transition">
+                <Building2 className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="text-lg font-extrabold tracking-wide text-white">GUARDIAN PORTAL</div>
+                <div className="text-xs text-amber-100/80 font-medium mt-1">
+                  Parents can check ward attendance, rent status & notices
                 </div>
               </div>
             </button>

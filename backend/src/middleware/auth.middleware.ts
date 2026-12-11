@@ -5,8 +5,9 @@ export interface AuthRequest extends Request {
   user?: {
     userId: number;
     username: string;
-    role: 'ADMIN' | 'STUDENT';
+    role: 'ADMIN' | 'STUDENT' | 'GUARDIAN';
     studentId?: number | null;
+    guardianName?: string;
   };
 }
 
@@ -38,6 +39,26 @@ export function requireAdmin(req: AuthRequest, res: Response, next: NextFunction
   next();
 }
 
+export function requireStudent(req: AuthRequest, res: Response, next: NextFunction) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  if (req.user.role !== 'STUDENT' || !req.user.studentId) {
+    return res.status(403).json({ error: 'Access denied. Student account required.' });
+  }
+  next();
+}
+
+export function requireGuardian(req: AuthRequest, res: Response, next: NextFunction) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  if (req.user.role !== 'GUARDIAN' || !req.user.studentId) {
+    return res.status(403).json({ error: 'Access denied. Guardian account required.' });
+  }
+  next();
+}
+
 export function requireStudentOrAdmin(req: AuthRequest, res: Response, next: NextFunction) {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required.' });
@@ -48,7 +69,7 @@ export function requireStudentOrAdmin(req: AuthRequest, res: Response, next: Nex
   }
 
   const requestedStudentId = parseInt(req.params.studentId || req.params.id || req.body.studentId);
-  if (!requestedStudentId || req.user.studentId !== requestedStudentId) {
+  if (req.user.role !== 'STUDENT' || !requestedStudentId || req.user.studentId !== requestedStudentId) {
     return res.status(403).json({ error: 'Access denied. You can only view or manage your own record.' });
   }
 

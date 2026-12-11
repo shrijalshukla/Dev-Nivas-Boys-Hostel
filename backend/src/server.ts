@@ -17,6 +17,11 @@ import complaintRoutes from './routes/complaint.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import reportRoutes from './routes/report.routes.js';
 import settingRoutes from './routes/setting.routes.js';
+import aiExpenseRoutes from './routes/aiExpense.routes.js';
+import mapsRoutes from './routes/maps.routes.js';
+import attendanceRoutes from './routes/attendance.routes.js';
+import guardianRoutes from './routes/guardian.routes.js';
+import { startAutomationScheduler } from './services/scheduler.js';
 
 dotenv.config();
 
@@ -63,6 +68,10 @@ app.use('/api/complaints', complaintRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingRoutes);
+app.use('/api/ai-expense', aiExpenseRoutes);
+app.use('/api/maps', mapsRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/guardian', guardianRoutes);
 
 // Serve Frontend Dist in production
 let frontendDistPath = path.join(process.cwd(), '../frontend/dist');
@@ -92,6 +101,7 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 async function start() {
   try {
     await seedDatabase();
+    startAutomationScheduler();
     app.listen(PORT, () => {
       console.log(`====================================================`);
       console.log(` DEV NIWAS HOSTEL MANAGEMENT APPLICATION READY`);

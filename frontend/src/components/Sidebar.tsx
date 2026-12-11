@@ -19,7 +19,10 @@ import {
   BedDouble,
   BookOpen,
   Vote,
-  Contact2
+  Contact2,
+  Sparkles,
+  MapPin,
+  ShieldCheck
 } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
@@ -31,6 +34,8 @@ export const Sidebar: React.FC = () => {
     { to: '/admin/rooms', label: 'Rooms & Allocation', icon: Building2 },
     { to: '/admin/rent-fees', label: 'Rent / Fees', icon: Receipt },
     { to: '/admin/expenses', label: 'Expenses', icon: Wallet },
+    { to: '/admin/ai-expense', label: 'AI Expense Intelligence', icon: Sparkles },
+    { to: '/admin/attendance', label: 'Smart Attendance', icon: MapPin },
     { to: '/admin/security-deposits', label: 'Security Deposits', icon: ShieldAlert },
     { to: '/admin/receipts', label: 'Receipts', icon: FileCheck },
     { to: '/admin/notices-polls', label: 'Notices & Polls', icon: Megaphone },
@@ -45,6 +50,7 @@ export const Sidebar: React.FC = () => {
     { to: '/student/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/student/profile', label: 'My Profile', icon: User },
     { to: '/student/room', label: 'My Room', icon: BedDouble },
+    { to: '/student/attendance', label: 'Night Attendance', icon: MapPin },
     { to: '/student/fees-receipts', label: 'My Fees & Receipts', icon: Receipt },
     { to: '/student/notices', label: 'Notices', icon: Megaphone },
     { to: '/student/polls', label: 'Polls', icon: Vote },
@@ -52,12 +58,25 @@ export const Sidebar: React.FC = () => {
     { to: '/student/directory', label: 'Hostel Directory', icon: Contact2 },
   ];
 
-  const links = user?.role === 'ADMIN' ? adminLinks : studentLinks;
+  const guardianLinks = [
+    { to: '/guardian/portal', label: 'Ward Portal', icon: ShieldCheck },
+  ];
+
+  const links =
+    user?.role === 'ADMIN'
+      ? adminLinks
+      : user?.role === 'GUARDIAN'
+      ? guardianLinks
+      : studentLinks;
 
   return (
     <aside className="w-64 bg-slate-900 border-r border-slate-800 text-slate-300 min-h-[calc(100vh-4rem)] flex flex-col shrink-0">
       <div className="p-4 border-b border-slate-800 text-xs font-bold uppercase tracking-wider text-slate-500">
-        {user?.role === 'ADMIN' ? 'Admin Management Portal' : 'Student Resident Portal'}
+        {user?.role === 'ADMIN'
+          ? 'Admin Management Portal'
+          : user?.role === 'GUARDIAN'
+          ? 'Parent / Guardian Portal'
+          : 'Student Resident Portal'}
       </div>
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {links.map((link) => {

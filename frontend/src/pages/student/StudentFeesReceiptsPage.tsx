@@ -9,6 +9,8 @@ export const StudentFeesReceiptsPage: React.FC = () => {
   const { user } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [financialSummary, setFinancialSummary] = useState<any>(null);
+  const [ledgerCharges, setLedgerCharges] = useState<any[]>([]);
+  const [feeConfig, setFeeConfig] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
 
@@ -16,11 +18,14 @@ export const StudentFeesReceiptsPage: React.FC = () => {
     if (user?.studentId) {
       Promise.all([
         api.get('/fees/receipts'),
-        api.get(`/students/${user.studentId}`)
+        api.get(`/students/${user.studentId}`),
+        api.get('/fees/ledger')
       ])
-        .then(([rRes, sRes]) => {
+        .then(([rRes, sRes, lRes]) => {
           setReceipts(rRes.data.receipts || []);
           setFinancialSummary(sRes.data.financialSummary);
+          setLedgerCharges(lRes.data.charges || []);
+          setFeeConfig(lRes.data.config || null);
         })
         .catch(err => console.error(err))
         .finally(() => setLoading(false));
@@ -118,6 +123,48 @@ export const StudentFeesReceiptsPage: React.FC = () => {
           receipt={selectedReceipt}
         />
       )}
+
+      {/* Monthly Rent & Late Fee Ledger */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden text-xs">
+        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+          <span className="font-black text-sm text-slate-900">Monthly Rent & Late Fee Ledger</span>
+          {feeConfig && (
+            <span className="text-[11px] text-slate-500 font-semibold">
+              Due Date: {feeConfig.rent_due_day}th of month • Late Fee: ₹{feeConfig.late_fee_per_day}/day
+            </span>
+          )}
+        </div>
+        <table className="w-full text-left">
+          <thead>
+            <tr className="bg-slate-50 text-slate-600 uppercase text-[10px]">
+              <th className="p-3">Month</th>
+              <th className="p-3">Rent Charged</th>
+              <th className="p-3">Late Fee</th>
+              <th className="p-3">Paid</th>
+              <th className="p-3">Total Balance</th>
+              <th className="p-3">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {ledgerCharges.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="p-6 text-center text-slate-400">No monthly rent ledger entries yet.</td>
+              </tr>
+            ) : (
+              ledgerCharges.map((rc: any) => (
+                <tr key={rc.id}>
+                  <td className="p-3 font-mono font-bold">{rc.month_year}</td>
+                  <td className="p-3">₹{Number(rc.rent_charged).toLocaleString()}</td>
+                  <td className="p-3 font-bold text-amber-700">₹{Number(rc.late_fee_amount || 0).toLocaleString()}</td>
+                  <td className="p-3 font-bold text-emerald-700">₹{Number(rc.paid_amount).toLocaleString()}</td>
+                  <td className="p-3 font-black text-rose-600">₹{Number(rc.pending_amount).toLocaleString()}</td>
+                  <td className="p-3 font-bold text-[10px]">{rc.status}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
